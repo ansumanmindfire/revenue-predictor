@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+onnxruntime
+pydantic
+python-dotenv
+pandas
+numpy
+scikit-learn
+joblib

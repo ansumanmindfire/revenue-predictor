@@ -2,8 +2,11 @@ fastapi
 uvicorn
 onnxruntime
 pydantic
+pydantic-settings
 python-dotenv
 pandas
 numpy
 scikit-learn
 joblib
+sqlalchemy
+psycopg[binary]

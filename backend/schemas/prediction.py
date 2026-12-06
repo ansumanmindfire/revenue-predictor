@@ -1,6 +1,8 @@
 """Pydantic request and response schemas for movie revenue prediction."""
 
-from pydantic import BaseModel, Field
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
 class PredictionRequest(BaseModel):
@@ -15,3 +17,24 @@ class PredictionRequest(BaseModel):
 
 class PredictionResponse(BaseModel):
     predicted_revenue: float
+
+
+class PredictionItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    budget: float | None
+    runtime: float | None
+    release_year: int | None
+    release_month: int | None
+    original_language: str
+    primary_genre: str
+    primary_country: str
+    predicted_revenue: float
+    started_at: datetime
+    completed_at: datetime
+
+    @computed_field
+    @property
+    def latency_ms(self) -> float:
+        return round((self.completed_at - self.started_at).total_seconds() * 1000, 2)

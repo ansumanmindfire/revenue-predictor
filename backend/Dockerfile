@@ -1,11 +1,30 @@
-FROM python:3.11-slim
+# ── Stage 1: Builder ──────────────────────────────────────────────────────────
+FROM python:3.11-slim AS builder
 
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
-COPY . .
+# ── Stage 2: Runtime ──────────────────────────────────────────────────────────
+FROM python:3.11-slim AS runtime
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+COPY --from=builder /install /usr/local
+
+COPY config/ ./config/
+COPY constants/ ./constants/
+COPY exceptions/ ./exceptions/
+COPY models/ ./models/
+COPY routes/ ./routes/
+COPY schemas/ ./schemas/
+COPY services/ ./services/
+COPY utils/ ./utils/
+COPY main.py .
 
 EXPOSE 8000
 

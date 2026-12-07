@@ -18,7 +18,6 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str]
 
     MODEL_PATH: Path
-    PREPROCESSOR_PATH: Path
     DATABASE_URL: str
 
 

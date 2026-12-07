@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from schemas.prediction import PredictionItem, PredictionRequest, PredictionResponse
 from services.prediction_service import get_predictions, predict_revenue
-from utils.db import get_db
+from database.db import get_db
 
 router = APIRouter()
 

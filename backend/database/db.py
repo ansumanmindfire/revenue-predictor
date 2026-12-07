@@ -21,8 +21,7 @@ class Base(DeclarativeBase):
 
 def init_db() -> None:
     """Create database tables if the database is reachable."""
-    # Import models so they register with Base.metadata before create_all.
-    import models.predictions  # noqa: F401
+    import models.predictions
 
     try:
         Base.metadata.create_all(bind=engine)

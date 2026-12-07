@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  fetchPredictions,
-  submitPrediction,
-  type PredictionPayload,
-  type PredictionRecord,
-  type PredictionResult,
-} from '../api/predictApi';
+import { fetchPredictions, submitPrediction } from '../api/predictApi';
+import type {
+  PredictionPayload,
+  PredictionRecord,
+  PredictionResult,
+} from '../types/prediction';
 import PredictionForm from './PredictionForm';
 import PredictionTable from './PredictionTable';
 

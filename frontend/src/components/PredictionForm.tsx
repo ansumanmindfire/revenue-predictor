@@ -1,30 +1,18 @@
-import { useState, type FormEvent } from 'react';
-import {
-  type PredictionPayload,
-  type PredictionResult,
-} from '../api/predictApi';
-
-interface PredictionFormProps {
-  onPredict: (payload: PredictionPayload) => Promise<PredictionResult>;
-}
-
-const initialValues = {
-  budget: '50000000',
-  runtime: '120',
-  release_year: '2020',
-  release_month: '7',
-  original_language: 'en',
-  primary_genre: 'Action',
-  primary_country: 'US',
-};
+import { useState, type SubmitEvent } from 'react';
+import { INITIAL_FORM_VALUES } from '../constants/formConstants';
+import type {
+  PredictionFormProps,
+  PredictionPayload,
+  PredictionResult,
+} from '../types/prediction';
 
 export default function PredictionForm({ onPredict }: PredictionFormProps) {
-  const [form, setForm] = useState(initialValues);
+  const [form, setForm] = useState(INITIAL_FORM_VALUES);
   const [result, setResult] = useState<PredictionResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
     setLoading(true);

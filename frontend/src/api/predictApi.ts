@@ -1,33 +1,18 @@
-export interface PredictionPayload {
-  budget: number | null;
-  runtime: number | null;
-  release_year: number | null;
-  release_month: number | null;
-  original_language: string;
-  primary_genre: string;
-  primary_country: string;
-}
-
-export interface PredictionResult {
-  predicted_revenue: number;
-  latency_ms: number;
-  started_at: string;
-}
-
-export interface PredictionRecord extends PredictionPayload {
-  id: number;
-  predicted_revenue: number;
-  started_at: string;
-  completed_at: string;
-  latency_ms: number;
-}
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+import {
+  API_URL,
+  LOAD_HISTORY_ERROR,
+  PREDICTION_FAILED_ERROR,
+} from '../constants/apiConstants';
+import type {
+  PredictionPayload,
+  PredictionRecord,
+  PredictionResult,
+} from '../types/prediction';
 
 export async function fetchPredictions(): Promise<PredictionRecord[]> {
   const res = await fetch(`${API_URL}/predictions`);
   if (!res.ok) {
-    throw new Error('Failed to load prediction history');
+    throw new Error(LOAD_HISTORY_ERROR);
   }
   return res.json();
 }
@@ -46,7 +31,7 @@ export async function submitPrediction(
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || 'Prediction request failed');
+    throw new Error(err.message || PREDICTION_FAILED_ERROR);
   }
 
   const data: { predicted_revenue: number } = await res.json();

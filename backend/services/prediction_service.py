@@ -1,61 +1,70 @@
-"""ONNX Runtime model and Scikit-learn preprocessor service."""
+"""ONNX Runtime inference service using a self-contained preprocessing + model pipeline."""
 
 from datetime import datetime, timezone
 
-import joblib
 import numpy as np
 import onnxruntime as ort
-import pandas as pd
+from onnxruntime.capi.onnxruntime_pybind11_state import InvalidArgument
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from config.env_config import settings
 from config.log_config import get_logger
-from constants.model_constants import FEATURE_COLUMNS
-from exceptions.domain import ArtifactLoadError, ModelNotLoadedError, PredictionError
+from constants.model_constants import CATEGORICAL_FEATURES, NUMERICAL_FEATURES
+from exceptions.domain import ArtifactLoadError, PredictionError
 from models.predictions import Prediction
 
 logger = get_logger(__name__)
 
-_preprocessor = None
-_session = None
+_session: ort.InferenceSession | None = None
 
 
 def load_artifacts() -> None:
-    """Load the fitted preprocessor and ONNX model into memory."""
-    global _preprocessor, _session
+    """Load the self-contained ONNX pipeline into memory."""
+    global _session
 
-    if not settings.PREPROCESSOR_PATH.exists():
-        raise ArtifactLoadError(f"Preprocessor not found at {settings.PREPROCESSOR_PATH}")
     if not settings.MODEL_PATH.exists():
         raise ArtifactLoadError(f"ONNX model not found at {settings.MODEL_PATH}")
 
     try:
-        _preprocessor = joblib.load(settings.PREPROCESSOR_PATH)
         _session = ort.InferenceSession(str(settings.MODEL_PATH))
-        logger.info("Loaded model artifacts from %s", settings.MODEL_PATH.parent)
+        logger.info("Loaded ONNX pipeline from %s", settings.MODEL_PATH)
     except Exception as exc:
-        raise ArtifactLoadError(f"Failed to load model artifacts: {exc}") from exc
+        raise ArtifactLoadError(f"Failed to load ONNX model: {exc}") from exc
 
 
 def is_loaded() -> bool:
-    """Return True if both preprocessor and ONNX session are initialized."""
-    return _preprocessor is not None and _session is not None
+    """Return True if the ONNX Runtime session is initialized."""
+    return _session is not None
+
+
+def _build_ort_inputs(features: dict) -> dict[str, np.ndarray]:
+    """Convert raw feature dictionary into typed ONNX Runtime input tensors."""
+    ort_inputs: dict[str, np.ndarray] = {}
+    for col in NUMERICAL_FEATURES:
+        val = features.get(col)
+        ort_inputs[col] = np.array(
+            [[np.nan if val is None else float(val)]],
+            dtype=np.float32,
+        )
+    for col in CATEGORICAL_FEATURES:
+        val = features.get(col) or "Unknown"
+        ort_inputs[col] = np.array([[str(val)]], dtype=str)
+    return ort_inputs
 
 
 def predict_revenue(features: dict, db: Session | None = None) -> float:
-    """Preprocess input features, run ONNX inference, and optionally log to Postgres."""
-    if not is_loaded():
-        raise ModelNotLoadedError("Model artifacts are not loaded.")
+    """Run end-to-end ONNX inference on raw features and optionally log to Postgres."""
+    if _session is None:
+        raise ArtifactLoadError("ONNX model is not loaded.")
 
     started_at = datetime.now(timezone.utc)
     try:
-        input_df = pd.DataFrame([features], columns=FEATURE_COLUMNS)
-        processed = _preprocessor.transform(input_df).astype(np.float32)
-        pred_log = _session.run(["output"], {"input": processed})[0]
+        ort_inputs = _build_ort_inputs(features)
+        pred_log = _session.run(["output"], ort_inputs)[0]
         predicted_revenue = max(0.0, float(np.expm1(pred_log[0, 0])))
-    except Exception as exc:
-        raise PredictionError(f"Prediction failed: {exc}") from exc
+    except (ValueError, TypeError, KeyError, InvalidArgument) as exc:
+        raise PredictionError(f"Invalid input for prediction: {exc}") from exc
     completed_at = datetime.now(timezone.utc)
 
     if db is not None:

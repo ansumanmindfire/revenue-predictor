@@ -1,22 +1,70 @@
-"""FastAPI exception handlers for domain exceptions."""
+"""FastAPI exception handlers for validation, HTTP, domain, and unexpected errors."""
 
-from fastapi import FastAPI, Request
+from datetime import datetime, timezone
+
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from exceptions.domain import ArtifactLoadError, ModelNotLoadedError, PredictionError
+from config.log_config import get_logger
+from exceptions.domain import AppError
+
+logger = get_logger(__name__)
 
 
-def register_exception_handlers(app: FastAPI) -> None:
-    """Attach custom domain exception handlers to the FastAPI application."""
+async def request_validation_handler(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Handle Pydantic request validation errors (422)."""
+    return JSONResponse(
+        status_code=422,
+        content={
+            "status_code": 422,
+            "error_code": "validation_error",
+            "message": "Validation error",
+            "details": exc.errors(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
+    )
 
-    @app.exception_handler(ModelNotLoadedError)
-    async def model_not_loaded_handler(_request: Request, exc: ModelNotLoadedError):
-        return JSONResponse(status_code=503, content={"detail": str(exc)})
 
-    @app.exception_handler(ArtifactLoadError)
-    async def artifact_load_handler(_request: Request, exc: ArtifactLoadError):
-        return JSONResponse(status_code=500, content={"detail": str(exc)})
+async def http_exception_handler(
+    _request: Request, exc: StarletteHTTPException
+) -> JSONResponse:
+    """Handle FastAPI/Starlette HTTPException."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "status_code": exc.status_code,
+            "error_code": "http_error",
+            "message": exc.detail,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
+    )
 
-    @app.exception_handler(PredictionError)
-    async def prediction_error_handler(_request: Request, exc: PredictionError):
-        return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
+    """Handle domain AppError and subclasses."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=exc.to_response_content(),
+    )
+
+
+async def global_exception_handler(request: Request, _exc: Exception) -> JSONResponse:
+    """Catch-all for unhandled exceptions; log and return safe 500 response."""
+    logger.exception(
+        "Unhandled exception on %s %s",
+        request.method,
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "status_code": 500,
+            "error_code": "internal_server_error",
+            "message": "Internal Server Error",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
+    )

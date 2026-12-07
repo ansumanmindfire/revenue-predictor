@@ -1,12 +1,10 @@
 """Main training pipeline for the movie revenue regression ANN."""
 
-from pathlib import Path
-
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from constants import MODEL_PATH, DATASET_PATH, MLFLOW_DIR, SELECTED_FEATURES
+from constants import MODEL_PATH, MLFLOW_DIR
 from data import prepare_datasets
 from evaluate import evaluate_model
 from model import RegressionANN
@@ -98,7 +96,7 @@ def train(
         
         mlflow.log_metrics({"best_val_loss": best_val_loss})
 
-        checkpoint = torch.load(MODEL_PATH)
+        checkpoint = torch.load(MODEL_PATH, weights_only=True)
         model.load_state_dict(checkpoint["model_state_dict"])
         evaluate_model(model, X_test, y_test)
 

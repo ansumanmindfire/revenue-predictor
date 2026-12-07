@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from utils.db import Base
+from database.db import Base
 
 
 class Prediction(Base):

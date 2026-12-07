@@ -2,12 +2,17 @@
 
 APP_TITLE = "Movie Revenue Regression API"
 
-FEATURE_COLUMNS = [
+NUMERICAL_FEATURES = [
     "budget",
     "runtime",
     "release_year",
     "release_month",
+]
+
+CATEGORICAL_FEATURES = [
     "original_language",
     "primary_genre",
     "primary_country",
 ]
+
+FEATURE_COLUMNS = NUMERICAL_FEATURES + CATEGORICAL_FEATURES

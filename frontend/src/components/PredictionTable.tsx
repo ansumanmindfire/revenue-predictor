@@ -1,9 +1,4 @@
-import { type PredictionRecord } from '../api/predictApi';
-
-interface PredictionTableProps {
-  predictions: PredictionRecord[];
-  loading: boolean;
-}
+import type { PredictionTableProps } from '../types/prediction';
 
 export default function PredictionTable({
   predictions,

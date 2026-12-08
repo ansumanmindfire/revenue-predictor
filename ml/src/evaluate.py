@@ -34,10 +34,10 @@ def evaluate_model(
     }
 
     print("\n--- Evaluation ---")
-    print(f"MAE  : ${mae:,.2f}")
-    print(f"MSE  : {mse:,.2f}")
-    print(f"RMSE : ${rmse:,.2f}")
-    print(f"R2   : {r2:.4f}")
+    print(f"MAE: ${mae:,.2f}")
+    print(f"MSE: {mse:,.2f}")
+    print(f"RMSE: ${rmse:,.2f}")
+    print(f"R2: {r2:.4f}")
 
     if mlflow.active_run() is not None:
         mlflow.log_metrics(metrics)

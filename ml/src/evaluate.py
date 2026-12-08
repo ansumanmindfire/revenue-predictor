@@ -33,7 +33,7 @@ def evaluate_model(
         "test_r2": r2,
     }
 
-    print("\n--- Test Set Evaluation (Dollar Scale) ---")
+    print("\n--- Evaluation ---")
     print(f"MAE  : ${mae:,.2f}")
     print(f"MSE  : {mse:,.2f}")
     print(f"RMSE : ${rmse:,.2f}")

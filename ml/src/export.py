@@ -32,7 +32,18 @@ def _build_initial_types() -> list[tuple[str, FloatTensorType | StringTensorType
     return num_types + cat_types
 
 
-def _export_pytorch_to_onnx_proto(model: RegressionANN, input_dim: int) -> onnx.ModelProto:
+class _DollarOutputWrapper(torch.nn.Module):
+    """Wrap the log-space ANN with expm1 so ONNX outputs USD directly."""
+
+    def __init__(self, base_model: RegressionANN) -> None:
+        super().__init__()
+        self.base_model = base_model
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.expm1(self.base_model(x))
+
+
+def _export_pytorch_to_onnx_proto(model: torch.nn.Module, input_dim: int) -> onnx.ModelProto:
     """Export the PyTorch ANN to an in-memory ONNX ModelProto with embedded weights."""
     dummy_input = torch.randn(1, input_dim, dtype=torch.float32)
     buffer = io.BytesIO()
@@ -42,7 +53,7 @@ def _export_pytorch_to_onnx_proto(model: RegressionANN, input_dim: int) -> onnx.
         buffer,
         input_names=["input"],
         output_names=["output"],
-        dynamic_axes={"input": {0: "batch_size"}, "output": {0: "batch_size"}},
+        dynamic_shapes={"x": {0: torch.export.Dim("batch_size")}},
         opset_version=ONNX_OPSET,
         external_data=False,
     )
@@ -69,18 +80,18 @@ def export_to_onnx(
 
     model = RegressionANN(input_dim=input_dim)
     model.load_state_dict(checkpoint["model_state_dict"])
-    model.eval()
+    export_model = _DollarOutputWrapper(model)
+    export_model.eval()
 
     preprocessor = joblib.load(preprocessor_path)
 
     preproc_onnx = convert_sklearn(
         preprocessor,
         initial_types=_build_initial_types(),
-        target_opset={"": ONNX_OPSET, "ai.onnx.ml": 3},
+        target_opset={"": ONNX_OPSET, "ai.onnx.ml": 2},
     )
-    nn_onnx = _export_pytorch_to_onnx_proto(model, input_dim)
+    nn_onnx = _export_pytorch_to_onnx_proto(export_model, input_dim)
 
-    # Align IR version before merging so onnx.compose.merge_models succeeds cleanly.
     ir_version = max(preproc_onnx.ir_version, nn_onnx.ir_version)
     preproc_onnx.ir_version = ir_version
     nn_onnx.ir_version = ir_version
@@ -96,11 +107,6 @@ def export_to_onnx(
 
     onnx_path.parent.mkdir(parents=True, exist_ok=True)
     onnx.save_model(merged_onnx, str(onnx_path))
-
-    # Remove any stale external-data sidecar from previous exports.
-    sidecar_path = onnx_path.with_suffix(".onnx.data")
-    if sidecar_path.exists():
-        sidecar_path.unlink()
 
     sample_df = pd.DataFrame(
         [
@@ -128,13 +134,13 @@ def export_to_onnx(
 
     processed_np = preprocessor.transform(sample_df).astype(np.float32)
     with torch.no_grad():
-        pytorch_out = model(torch.from_numpy(processed_np)).numpy()
+        pytorch_out = export_model(torch.from_numpy(processed_np)).numpy()
 
     ort_inputs = {}
     for col in NUMERICAL_FEATURES:
         ort_inputs[col] = sample_df[[col]].to_numpy(dtype=np.float32)
     for col in CATEGORICAL_FEATURES:
-        ort_inputs[col] = sample_df[[col]].to_numpy(dtype=str)
+        ort_inputs[col] = sample_df[[col]].to_numpy(dtype=object)
 
     session = ort.InferenceSession(str(onnx_path))
     onnx_out = session.run(["output"], ort_inputs)[0]

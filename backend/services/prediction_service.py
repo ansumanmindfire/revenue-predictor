@@ -49,7 +49,7 @@ def _build_ort_inputs(features: dict) -> dict[str, np.ndarray]:
         )
     for col in CATEGORICAL_FEATURES:
         val = features.get(col) or "Unknown"
-        ort_inputs[col] = np.array([[str(val)]], dtype=str)
+        ort_inputs[col] = np.array([[str(val)]], dtype=object)
     return ort_inputs
 
 
@@ -61,8 +61,8 @@ def predict_revenue(features: dict, db: Session | None = None) -> float:
     started_at = datetime.now(timezone.utc)
     try:
         ort_inputs = _build_ort_inputs(features)
-        pred_log = _session.run(["output"], ort_inputs)[0]
-        predicted_revenue = max(0.0, float(np.expm1(pred_log[0, 0])))
+        pred_dollars = _session.run(["output"], ort_inputs)[0]
+        predicted_revenue = max(0.0, float(pred_dollars[0, 0]))
     except (ValueError, TypeError, KeyError, InvalidArgument) as exc:
         raise PredictionError(f"Invalid input for prediction: {exc}") from exc
     completed_at = datetime.now(timezone.utc)

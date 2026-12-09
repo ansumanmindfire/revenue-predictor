@@ -10,8 +10,11 @@ DATASET_PATH = Path(
 ARTIFACTS_DIR = Path(
     os.getenv("ARTIFACTS_DIR", str(PROJECT_ROOT / "artifacts" / "models"))
 )
-PREPROCESSOR_PATH = ARTIFACTS_DIR / "preprocessor.pkl"
-MODEL_PATH = ARTIFACTS_DIR / "model.pth"
+BACKUP_DIR = Path(
+    os.getenv("BACKUP_DIR", str(PROJECT_ROOT / "artifacts" / "backup"))
+)
+PREPROCESSOR_PATH = BACKUP_DIR / "preprocessor.pkl"
+MODEL_PATH = BACKUP_DIR / "model.pth"
 ONNX_PATH = ARTIFACTS_DIR / "model.onnx"
 MLFLOW_DIR = Path(
     os.getenv("MLFLOW_DIR", str(PROJECT_ROOT / "experiments" / "mlflow"))

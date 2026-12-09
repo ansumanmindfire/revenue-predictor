@@ -40,6 +40,8 @@ def prepare_datasets(
     df["release_month"] = release_dates.dt.month
     df["primary_genre"] = df["genres"].str.extract(r"'name': '([^']+)'")[0]
     df["primary_country"] = df["production_countries"].str.extract(r"'iso_3166_1': '([^']+)'")[0]
+    for col in CATEGORICAL_FEATURES:
+        df[col] = df[col].fillna("")
 
     X = df[SELECTED_FEATURES]
     y = np.log1p(df["revenue"].to_numpy(dtype=np.float32))
@@ -60,12 +62,11 @@ def prepare_datasets(
                 "cat",
                 Pipeline(
                     [
-                        ("imputer", SimpleImputer(strategy="constant", fill_value="Unknown")),
+                        ("imputer", SimpleImputer(missing_values="", strategy="constant", fill_value="Unknown")),
                         (
                             "encoder",
                             OneHotEncoder(
-                                max_categories=12,
-                                handle_unknown="infrequent_if_exist",
+                                handle_unknown="ignore",
                                 sparse_output=False,
                             ),
                         ),

@@ -14,7 +14,7 @@ import mlflow
 
 
 def train(
-    epochs: int = 22,
+    epochs: int = 100,
     batch_size: int = 64,
     learning_rate: float = 1e-3,
     seed: int = 42,
